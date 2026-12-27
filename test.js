@@ -1,34 +1,57 @@
-const test=require("node:test");
-const assert=require("node:assert/strict");
-const week=require("./model.js");
-const {start,add,move,score,close}=week;
-const sample=add(add(start(),"Зачёт",5),"Доклад",3);
-test("Проверка заголовка и оценки",()=>{
-  assert.throws(()=>add(start(),"  ",2));
-  assert.throws(()=>add(start(),"Доклад",6));
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const week = require("./model.js");
+
+function sampleBoard() {
+  const board = week.add(week.start(), "Доклад", 3);
+  return week.add(board, "Зачёт", 5);
+}
+
+test("Нужны непустое название и оценка из списка", () => {
+  assert.throws(() => week.add(week.start(), "   ", 2));
+  assert.throws(() => week.add(week.start(), "Доклад", 6));
+  const board = week.add(week.start(), "  Доклад  ", 2);
+  assert.equal(board.cards[0].title, "Доклад");
 });
-test("Идентификаторы и общий список",()=>{
-  assert.deepEqual(sample.cards.map(x=>x.id),[1,2]);
-  assert.deepEqual(score(sample),{planned:0,done:0});
-  assert.throws(()=>close(sample));
+
+test("Задачи общего списка не входят в план", () => {
+  const board = sampleBoard();
+  assert.deepEqual(week.score(board), { planned: 0, done: 0 });
+  assert.throws(() => week.close(board));
 });
-test("Возврат в работу",()=>{
-  const done=move(sample,1,3);
-  assert.equal(score(done).done,5);
-  assert.equal(score(move(done,1,2)).done,0);
-  assert.throws(()=>move(sample,1,7));
+
+test("Если вернуть задачу в работу, её баллы вычитаются из выполненных", () => {
+  const finished = week.move(sampleBoard(), 1, 3);
+  const reopened = week.move(finished, 1, 2);
+  assert.deepEqual(week.score(finished), { planned: 3, done: 3 });
+  assert.deepEqual(week.score(reopened), { planned: 3, done: 0 });
+  assert.throws(() => week.move(finished, 1, 7));
 });
-test("Перенос остатка и история",()=>{
-  const s=move(move(sample,1,1),2,3);
-  assert.deepEqual(score(s),{planned:8,done:3});
-  const t=close(s);
-  assert.equal(t.number,2);
-  assert.deepEqual(t.history[0].finished,["Доклад"]);
-  assert.equal(t.cards[0].stage,0);
-  assert.equal(t.cards.length,1);
-  assert.equal(sample.cards[1].stage,0);
+
+test("Доклад попадает в историю, зачёт возвращается в общий список", () => {
+  const board = week.move(sampleBoard(), 1, 3);
+  const sprint = week.move(board, 2, 1);
+  const nextWeek = week.close(sprint);
+
+  assert.deepEqual(week.score(sprint), { planned: 8, done: 3 });
+  assert.equal(nextWeek.number, 2);
+  assert.deepEqual(nextWeek.history[0].finished, ["Доклад"]);
+  assert.equal(nextWeek.cards.length, 1);
+  assert.equal(nextWeek.cards[0].title, "Зачёт");
+  assert.equal(nextWeek.cards[0].stage, 0);
 });
-test("Сохранение и восстановление",()=>{
-  const t=close(move(sample,1,3));
-  assert.deepEqual(JSON.parse(JSON.stringify(t)),t);
+
+test("После записи в JSON и чтения сохраняются и план, и история", () => {
+  const board = week.close(week.move(sampleBoard(), 1, 3));
+  const saved = JSON.stringify(board);
+  assert.deepEqual(JSON.parse(saved), board);
+});
+
+test("У одноимённых задач разные номера даже после смены недели", () => {
+  const board = week.add(week.start(), "Доклад", 3);
+  const nextWeek = week.close(week.move(board, 1, 3));
+  const newBoard = week.add(nextWeek, "Доклад", 5);
+  assert.equal(newBoard.cards[0].id, 2);
+  assert.equal(newBoard.history[0].done, 3);
+  assert.equal(newBoard.cards[0].points, 5);
 });
