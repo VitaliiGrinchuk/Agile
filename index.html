@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Неделя | Личный план</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><h1>Неделя<span>.</span></h1><strong id="week"></strong></header>
+<section class="focus"><div><label for="goal">Цель спринта</label>
+<input id="goal" maxlength="90" placeholder="Что важно успеть за неделю?"></div>
+<div><label id="score" for="bar"></label><progress id="bar" max="1" value="0"></progress></div>
+<button id="close">Завершить спринт</button></section>
+<p id="notice" role="status"></p>
+<form id="new"><input id="title" maxlength="100" required placeholder="Новая задача" aria-label="Название задачи">
+<select id="points" aria-label="Оценка в баллах"><option value="1">1 балл</option><option value="2">2 балла</option>
+<option value="3">3 балла</option><option value="5">5 баллов</option><option value="8">8 баллов</option></select>
+<button>Добавить</button></form><div id="board"></div>
+<details><summary>История спринтов</summary><div id="history"></div></details>
+</main><script src="model.js"></script><script src="app.js"></script></body></html>
