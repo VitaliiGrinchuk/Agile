@@ -1,34 +1,78 @@
 "use strict";
-const Week = (() => {
-  function start() {
-    return {number:1, goal:"", next:1, cards:[], history:[]};
+
+const stages = ["Общий список", "В спринте", "В работе", "Готово"];
+const backlog = 0;
+const done = 3;
+
+function start() {
+  return { number: 1, goal: "", next: 1, cards: [], history: [] };
+}
+
+function add(state, title, points) {
+  title = title.trim();
+  if (!title || title.length > 100) {
+    throw new Error("Укажите название задачи длиной от 1 до 100 символов.");
   }
-  function add(state, title, points) {
-    title = title.trim();
-    if (!title || title.length > 100 || ![1,2,3,5,8].includes(points))
-      throw Error("Введите задачу и выберите оценку");
-    const card = {id:state.next, title, points, stage:0};
-    return {...state, next:state.next+1, cards:[...state.cards,card]};
+  if (![1, 2, 3, 5, 8].includes(points)) {
+    throw new Error("Выберите оценку из списка.");
   }
-  function move(state, id, stage) {
-    if (![0,1,2,3].includes(stage)) throw Error("Неизвестный этап");
-    return {...state, cards:state.cards.map(c=>c.id===id?{...c,stage}:c)};
+
+  const card = { id: state.next, title, points, stage: backlog };
+  return { ...state, next: state.next + 1, cards: [...state.cards, card] };
+}
+
+function move(state, id, stage) {
+  if (!Number.isInteger(stage) || stage < 0 || stage >= stages.length) {
+    throw new Error("Неизвестный этап");
   }
-  function score(state) {
-    const sum = list => list.reduce((s,c)=>s+c.points,0);
-    const planned = sum(state.cards.filter(c=>c.stage>0));
-    const done = sum(state.cards.filter(c=>c.stage===3));
-    return {planned, done};
+
+  const cards = state.cards.map(card => {
+    if (card.id === id) return { ...card, stage };
+    return card;
+  });
+  return { ...state, cards };
+}
+
+function score(state) {
+  let planned = 0;
+  let completed = 0;
+
+  for (const card of state.cards) {
+    if (card.stage === backlog) continue;
+    planned += card.points;
+    if (card.stage === done) completed += card.points;
   }
-  function close(state) {
-    const result = score(state);
-    if (!result.planned) throw Error("В спринте пока нет задач");
-    const finished = state.cards.filter(c=>c.stage===3).map(c=>c.title);
-    const row = {number:state.number, goal:state.goal, finished, ...result};
-    return {...state, number:state.number+1, goal:"",
-      cards:state.cards.filter(c=>c.stage!==3).map(c=>({...c,stage:0})),
-      history:[row,...state.history]};
+  return { planned, done: completed };
+}
+
+function finishSprint(state) {
+  const result = score(state);
+  if (result.planned === 0) {
+    throw new Error("В спринте пока нет задач.");
   }
-  return {start,add,move,score,close};
-})();
-if (typeof module !== "undefined") module.exports = Week;
+
+  const finished = [];
+  const remaining = [];
+  for (const card of state.cards) {
+    if (card.stage === done) {
+      finished.push(card.title);
+    } else {
+      remaining.push({ ...card, stage: backlog });
+    }
+  }
+
+  const record = { number: state.number, goal: state.goal, finished, ...result };
+  return {
+    number: state.number + 1,
+    goal: "",
+    next: state.next,
+    cards: remaining,
+    history: [record, ...state.history]
+  };
+}
+
+// В браузере модель подключается перед app.js, в тестах через require.
+const Week = { start, add, move, score, close: finishSprint, stages };
+if (typeof module !== "undefined") {
+  module.exports = Week;
+}
